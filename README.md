@@ -1,8 +1,8 @@
 # offline-pwa-starter
 
-A starter template for using the offline PWA engine without React.
+A React quick-start template for the offline PWA engine.
 
-For people who want the engine but do not want a React app. It will show how to build a small offline-first app on the engine. Not for The Free Pedigree Project app itself.
+For someone who wants to grab both in one go: clone or copy this starter, and it brings the engine (`offline-pwa-engine`) with it and shows how to build a small offline-first React app on top of it. The engine itself has no React; React lives here, in the starter. Not for The Free Pedigree Project app itself.
 
 No code yet. It comes after the engine extraction (V4) and the V3 tag.
 
