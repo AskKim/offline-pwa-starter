@@ -22,7 +22,7 @@ git clone --recurse-submodules https://github.com/AskKim/offline-pwa-starter.git
 
 ## Included building blocks
 
-- **Engine submodule (`packages/engine`)**: `@askkim/pedigree-engine` (`@engine/*`, `@features/*`, `@utils/*`).
+- **Engine submodule (`packages/engine`)**: `@askkim/offline-pwa-engine` (`@engine/*`, `@features/*`, `@utils/*`).
 - **Storage ladder (`src/storage/appStorage.ts`)**: `IStorageAdapter` via `createResilientStorageAdapter` + self-hosted `public/sqlite-wasm/` assets.
 - **Router (`src/app/routes.tsx` + `src/utils/lazyRoute.tsx`)**: `AppRouteDescriptor` routes with lazy chunk recovery (`RouteErrorBoundary`).
 - **Service Worker & Share Target (`src/sw.ts` + `src/domain/shareTargetInbox.ts`)**: Workbox `injectManifest` worker with configurable `cacheName`.

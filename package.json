@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@askkim/pedigree-engine": "file:./packages/engine",
+    "@askkim/offline-pwa-engine": "file:./packages/engine",
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "fflate": "^0.8.4",
     "lucide-react": "^1.89.0",

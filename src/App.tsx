@@ -90,7 +90,7 @@ export function App() {
           >
             <h2 className="text-base font-semibold">About</h2>
             <p className="text-xs text-gray-600">
-              React + Vite + TypeScript starter consuming @askkim/pedigree-engine.
+              React + Vite + TypeScript starter consuming @askkim/offline-pwa-engine.
             </p>
             <button
               type="button"
