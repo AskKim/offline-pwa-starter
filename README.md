@@ -1,10 +1,27 @@
 # offline-pwa-starter
 
-A React quick-start template for the offline PWA engine.
+A React quick-start template for [`offline-pwa-engine`](https://github.com/AskKim/offline-pwa-engine).
 
-For someone who wants to grab both in one go: clone or copy this starter, and it brings the engine (`offline-pwa-engine`) with it and shows how to build a small offline-first React app on top of it. The engine itself has no React; React lives here, in the starter. Not for The Free Pedigree Project app itself.
+## One-command setup
 
-No code yet. It comes after the engine extraction (V4) and the V3 tag.
+```bash
+git clone --recurse-submodules https://github.com/AskKim/offline-pwa-starter.git && cd offline-pwa-starter && npm ci && npm run dev
+```
+
+## Included building blocks
+
+- **Engine submodule (`packages/engine`)**: `@askkim/pedigree-engine` (`@engine/*`, `@features/*`, `@utils/*`).
+- **Storage ladder (`src/storage/appStorage.ts`)**: `IStorageAdapter` via `createResilientStorageAdapter` + self-hosted `public/sqlite-wasm/` assets.
+- **Router (`src/app/routes.tsx` + `src/utils/lazyRoute.tsx`)**: `AppRouteDescriptor` routes with lazy chunk recovery (`RouteErrorBoundary`).
+- **Service Worker & Share Target (`src/sw.ts` + `src/domain/shareTargetInbox.ts`)**: Workbox `injectManifest` worker with configurable `cacheName`.
+- **UI Shells (`src/components/DialogShell.tsx`, `src/components/AsyncErrorToastHost.tsx`)**: accessible modal shell and non-blocking error toast host.
+- **Build Plugins (`scripts/vite-plugin-csp.ts`, `scripts/vite-plugin-omit-hidden-screens.ts`)**: parameterized CSP meta injector and hidden-screen stubber.
+
+## Verification
+
+```bash
+npx tsc --noEmit && npx vitest run && npm run build
+```
 
 ## Sanitize before you write
 
