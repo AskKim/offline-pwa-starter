@@ -1,6 +1,6 @@
 # offline-pwa-starter
 
-A React quick-start template for [`offline-pwa-engine`](https://github.com/AskKim/offline-pwa-engine).
+An open-source **offline-first web app** template built on [`offline-pwa-engine`](https://github.com/AskKim/offline-pwa-engine) with **local SQLite**, **ES2018 older-device support**, **zero CDN** runtime assets, and **Android APK wrapper** readiness.
 
 ## One-command setup
 
@@ -8,11 +8,17 @@ A React quick-start template for [`offline-pwa-engine`](https://github.com/AskKi
 git clone --recurse-submodules https://github.com/AskKim/offline-pwa-starter.git && cd offline-pwa-starter && npm ci && npm run dev
 ```
 
-If `npm ci` reports that the committed lockfile lags the `tsx` devDependency, run `npm install` once before `npm run dev`.
+## Why This Instead of Canned APK Builders / What This Is Not
 
-## Offline SQLite demo
+| Pain Point | How This Starter Solves It |
+| --- | --- |
+| Google OAuth blocked inside WebViews | Real Google OAuth through **Chrome Custom Tabs** via the documented Android bridge contract |
+| Wrapper-locked file exports & share sheets | Native file save and OS share pass-through behind `IPlatformBridge` |
+| Data wiped after 7 days in browser storage | **Offline SQLite** persistence (`opfs-sahpool` / `sql.js` / IndexedDB fallback) |
+| Paywalled wrapper basics | Open-source starter and engine with no paywalled offline or export features |
+| Hosted cloud dependency | **Zero CDN** runtime assets and self-hosted `public/sqlite-wasm/` |
 
-Open the **Demo** tab. It uses one SQLite table, `kv_store`, through the engine's `SqliteWasmStorageAdapter` with its wasm file served by the app. Add a row, then reload the page; the row stays in this browser with no cloud key, no account and no `.env` file.
+**What this is not:** It is not a hosted SaaS backend, not a no-code drag-and-drop builder, and not a proprietary app-store wrapper.
 
 ## Included building blocks
 
@@ -26,8 +32,14 @@ Open the **Demo** tab. It uses one SQLite table, `kv_store`, through the engine'
 ## Verification
 
 ```bash
-npx tsc --noEmit && npx vitest run && npm run build
+npm run typecheck && npm run test && npm run build
 ```
+
+## What This License Means for You
+
+- **Outbound (`AGPL-3.0-or-later`, [`LICENSE`](./LICENSE)):** If you modify this template and serve users over a network, you must share the modified source under `AGPL-3.0-or-later`.
+- **Inbound contributions (`Apache-2.0` option, [`LICENSE-APACHE`](./LICENSE-APACHE), [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`NOTICE`](./NOTICE)):** Contributors grant an inbound `Apache-2.0` option (including patent grant) so public-interest interoperability needs no per-partner agreement.
+- **Name and branding:** Project names and branding are not licensed by the code licences.
 
 ## Sanitize before you write
 
