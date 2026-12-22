@@ -7,9 +7,17 @@ import {
   DEFAULT_SHARE_INBOX_CACHE,
   shareInboxKey,
 } from '../domain/shareTargetInbox';
+import { addDemoNote, listDemoNotes } from '../storage/demoNotesStore';
 import { openAppStorage } from '../storage/appStorage';
 
 describe('offline-pwa-starter', () => {
+  it('persists demo note rows offline via IStorageAdapter', async () => {
+    const handle = await openAppStorage('starter_demo_test');
+    const afterAdd = await addDemoNote('First offline row', handle.adapter);
+    expect(afterAdd.map((r) => r.text)).toContain('First offline row');
+    const reloaded = await listDemoNotes(handle.adapter);
+    expect(reloaded.map((r) => r.text)).toContain('First offline row');
+  });
   it('parameterizes shareTargetInbox cacheName instead of hard-coding pedigree-share-inbox', () => {
     const defaultCfg = createShareTargetInboxConfig();
     expect(defaultCfg.cacheName).toBe(DEFAULT_SHARE_INBOX_CACHE);
