@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: 2024-2026 AskKim
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# PART 1 — FOR HUMANS: Opens a live site URL in a headless browser and tests that it loads both
+#   online and offline (via its service worker) with zero page errors.
+# PART 2 — FOR AI / DEVELOPERS: Read-only Playwright smoke check (`site-url`, `required-selector`,
+#   `test-offline`, `playwright-version`, `node-version`).
+
+name: Reusable Post-Deploy Smoke Test
+
+on:
+  workflow_call:
+    inputs:
+      site-url:
+        description: Deployed URL to smoke-test (blank = auto-detect from repo Pages or package.json#homepage)
+        type: string
+        required: false
+        default: ""
+      required-selector:
+        description: Selector that must appear in the rendered page
+        type: string
+        default: "#root"
+      test-offline:
+        description: Reload with the network cut and require the selector again
+        type: boolean
+        default: true
+      playwright-version:
+        description: Playwright package version to install
+        type: string
+        default: "1.65.1"
+      node-version:
+        description: Node.js version to run
+        type: string
+        default: "22"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_OPTIONS: "--max-old-space-size=1024"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Resolve target site URL
+        id: target
+        shell: bash
+        env:
+          INPUT_URL: ${{ inputs.site-url }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          URL="$(printf '%s' "$INPUT_URL" | xargs)"
+          if [ -z "$URL" ]; then
+            URL="$(gh api "repos/${REPO}/pages" --jq '.html_url // empty' 2>/dev/null || true)"
+          fi
+          if [ -z "$URL" ] && [ -f package.json ]; then
+            URL="$(node -p "(JSON.parse(require('fs').readFileSync('package.json','utf8')).homepage || '').trim()" 2>/dev/null || true)"
+          fi
+          URL="$(printf '%s' "$URL" | xargs)"
+          printf 'url=%s\n' "$URL" >> "$GITHUB_OUTPUT"
+          if [ -z "$URL" ]; then
+            echo "No site-url provided, no GitHub Pages site configured on ${REPO}, and no package.json homepage; skipping smoke test."
+          else
+            echo "Resolved smoke target URL: ${URL}"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: ${{ steps.target.outputs.url != '' }}
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install Playwright And Chromium
+        if: ${{ steps.target.outputs.url != '' }}
+        shell: bash
+        env:
+          PLAYWRIGHT_VERSION: ${{ inputs.playwright-version }}
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+
+      - name: Run Headless Online & Offline Smoke Check
+        if: ${{ steps.target.outputs.url != '' }}
+        shell: bash
+        env:
+          SITE_URL: ${{ steps.target.outputs.url }}
+          SELECTOR: ${{ inputs.required-selector }}
+          TEST_OFFLINE: ${{ inputs.test-offline }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const { chromium } = require("playwright");
+            (async () => {
+              const url = process.env.SITE_URL;
+              const selector = process.env.SELECTOR;
+              const offline = process.env.TEST_OFFLINE === "true";
+              const browser = await chromium.launch();
+              const context = await browser.newContext();
+              const page = await context.newPage();
+              const errors = [];
+              page.on("pageerror", (e) => errors.push(e.message));
+
+              await page.goto(url, { waitUntil: "networkidle", timeout: 30000 });
+              await page.waitForSelector(selector, { timeout: 15000 });
+              const title = await page.title();
+
+              let offlineOk = "skipped";
+              if (offline) {
+                await page.evaluate(() =>
+                  Promise.race([
+                    navigator.serviceWorker ? navigator.serviceWorker.ready.then(() => true) : Promise.resolve(false),
+                    new Promise((resolve) => setTimeout(() => resolve(false), 15000)),
+                  ])
+                );
+                await context.setOffline(true);
+                await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+                await page.waitForSelector(selector, { timeout: 15000 });
+                offlineOk = "ok";
+              }
+
+              await browser.close();
+              console.log(`Smoke OK: ${url} title="${title}" selector=${selector} offline=${offlineOk}`);
+              if (errors.length) {
+                console.error(`Page errors:\n${errors.join("\n")}`);
+                process.exit(1);
+              }
+            })().catch((error) => {
+              console.error(error);
+              process.exit(1);
+            });
+          '
