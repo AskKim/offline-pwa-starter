@@ -20,17 +20,40 @@
 /** The query parameter a recovery reload carries. */
 export const FRESH_RELOAD_PARAM = 'fresh';
 
+/** Default session namespace, kept behind config so another app can pass its own name. */
+export const DEFAULT_FRESH_SHELL_NAMESPACE = 'pedigree';
+
+export interface FreshShellReloadConfig {
+  readonly storageKey: string;
+  readonly precacheRequest: string;
+  readonly precacheDone: string;
+}
+
+/** Builds the session key and worker message names from one namespace. */
+export function createFreshShellReloadConfig(
+  namespace: string = DEFAULT_FRESH_SHELL_NAMESPACE
+): FreshShellReloadConfig {
+  const upper = namespace.toUpperCase();
+  return {
+    storageKey: `${namespace}_fresh_reload_ts`,
+    precacheRequest: `${upper}_REFRESH_PRECACHE`,
+    precacheDone: `${upper}_REFRESH_PRECACHE_DONE`,
+  };
+}
+
+const defaultFreshShellReloadConfig = createFreshShellReloadConfig();
+
 /** Session key that says this page already spent its one recovery reload. */
-export const FRESH_RELOAD_STORAGE_KEY = 'pedigree_fresh_reload_ts';
+export const FRESH_RELOAD_STORAGE_KEY = defaultFreshShellReloadConfig.storageKey;
 
 /** How long a spent recovery reload stays spent. After this, a later deploy can recover again. */
 const FRESH_RELOAD_MAX_AGE_MS = 5 * 60 * 1000;
 
 /** Page → worker: drop the precache this shell would answer from. */
-export const FRESH_PRECACHE_REQUEST = 'PEDIGREE_REFRESH_PRECACHE';
+export const FRESH_PRECACHE_REQUEST = defaultFreshShellReloadConfig.precacheRequest;
 
 /** Worker → page: the precache has been dropped; `cleared` names how many caches went. */
-export const FRESH_PRECACHE_DONE = 'PEDIGREE_REFRESH_PRECACHE_DONE';
+export const FRESH_PRECACHE_DONE = defaultFreshShellReloadConfig.precacheDone;
 
 /** True when a navigation address carries the recovery marker. */
 export function isFreshReloadSearch(search: string): boolean {
