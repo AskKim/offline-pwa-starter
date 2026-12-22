@@ -1,0 +1,131 @@
+# SPDX-FileCopyrightText: 2024-2026 AskKim
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# PART 1 — FOR HUMANS: Checks that any change to database tables also bumps the database version
+#   number so saved user data opens cleanly without silent corruption.
+# PART 2 — FOR AI / DEVELOPERS: Reusable storage schema guard (`execFileSync`). Configure
+#   `schema-globs`, `version-file`, `version-pattern`, and `advisory` via caller inputs.
+
+name: Reusable Storage Schema Migration Guard
+
+on:
+  workflow_call:
+    inputs:
+      schema-globs:
+        description: Comma-separated globs whose changes may require a schema version bump
+        type: string
+        default: "src/**/schema*,src/**/db*,src/**/storage*,src/**/migrations*"
+      version-file:
+        description: File holding the schema version constant
+        type: string
+        default: "src/storage/appStorage.ts"
+      version-pattern:
+        description: Regex marking a version bump in the version file's diff
+        type: string
+        default: "(version|SCHEMA_VERSION|DB_VERSION)"
+      advisory:
+        description: Report without failing the job
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require Schema Version Bump When Storage Files Change
+        shell: bash
+        env:
+          SCHEMA_GLOBS: ${{ inputs.schema-globs }}
+          VERSION_FILE: ${{ inputs.version-file }}
+          VERSION_RE: ${{ inputs.version-pattern }}
+          ADVISORY: ${{ inputs.advisory }}
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          BASE="HEAD~1"
+          if [ -n "${GITHUB_BASE_REF:-}" ]; then
+            git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF" >/dev/null 2>&1 || true
+            if git rev-parse --verify "origin/${GITHUB_BASE_REF}" >/dev/null 2>&1; then
+              BASE="origin/${GITHUB_BASE_REF}"
+            fi
+          elif [ -n "${EVENT_BEFORE:-}" ] && [ "$EVENT_BEFORE" != "0000000000000000000000000000000000000000" ] && git rev-parse --verify "${EVENT_BEFORE}^{commit}" >/dev/null 2>&1; then
+            BASE="$EVENT_BEFORE"
+          fi
+          if ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then
+            echo "No usable comparison base (${BASE}); nothing to diff."
+            exit 0
+          fi
+          export BASE
+          node -e '
+            const { execFileSync } = require("child_process");
+            const base = process.env.BASE;
+            const files = execFileSync("git", ["diff", "--name-only", base, "HEAD"], { encoding: "utf8" })
+              .trim().split("\n").filter(Boolean);
+
+            const globToRegExp = (glob) => {
+              const parts = [];
+              for (let i = 0; i < glob.length; i++) {
+                const c = glob[i];
+                if (c === "*") {
+                  if (glob[i + 1] === "*") {
+                    const atSegmentStart = i === 0 || glob[i - 1] === "/";
+                    const atEnd = i + 2 === glob.length;
+                    const followedBySlash = glob[i + 2] === "/";
+                    if (atSegmentStart && atEnd) {
+                      if (parts[parts.length - 1] === "/") parts.pop();
+                      parts.push("(?:/.*)?");
+                      i += 1;
+                    } else if (atSegmentStart && followedBySlash) {
+                      parts.push("(?:[^/]+/)*");
+                      i += 2;
+                    } else {
+                      parts.push(".*");
+                      i += 1;
+                    }
+                  } else {
+                    parts.push("[^/]*");
+                  }
+                } else if (c === "?") {
+                  parts.push("[^/]");
+                } else if ("\\^$.|+()[]{}".includes(c)) {
+                  parts.push("\\" + c);
+                } else {
+                  parts.push(c);
+                }
+              }
+              return new RegExp("^" + parts.join("") + "$");
+            };
+
+            const matchers = process.env.SCHEMA_GLOBS.split(",").map((g) => g.trim()).filter(Boolean).map(globToRegExp);
+            const touched = files.filter((f) => matchers.some((r) => r.test(f)));
+            if (!touched.length) {
+              console.log("No schema-triggering files changed.");
+              process.exit(0);
+            }
+
+            const versionDiff = execFileSync("git", ["diff", base, "HEAD", "--", process.env.VERSION_FILE], { encoding: "utf8" });
+            const bumped = new RegExp(`^[+-].*${process.env.VERSION_RE}`, "m").test(versionDiff);
+            if (bumped) {
+              console.log(`Schema files changed and ${process.env.VERSION_FILE} carries a version change.`);
+              process.exit(0);
+            }
+
+            const message = [
+              `Schema files changed without a version bump in ${process.env.VERSION_FILE}:`,
+              ...touched.map((f) => `  ${f}`),
+            ].join("\n");
+            if (process.env.ADVISORY === "true") {
+              console.log(`::warning::${message.replace(/\n/g, " | ")}`);
+              process.exit(0);
+            }
+            console.error(message);
+            process.exit(1);
+          '
