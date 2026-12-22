@@ -1,7 +1,7 @@
 {
   "name": "Offline PWA Starter",
   "short_name": "PWA Starter",
-  "description": "Offline-first React starter built on @askkim/pedigree-engine.",
+  "description": "Offline-first React starter built on @askkim/offline-pwa-engine.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
