@@ -3,14 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { Suspense, useEffect, useState } from 'react';
-import { resolveStarterRoute, STARTER_ROUTES } from './app/routes';
+import { resolveStarterRoute, STARTER_ROUTES, type StarterRouteId } from './app/routes';
 import { AsyncErrorToastHost, type StarterErrorNotice } from './components/AsyncErrorToastHost';
 import { DialogShell } from './components/DialogShell';
 import { openAppStorage } from './storage/appStorage';
 import { RouteErrorBoundary, RouteLoadingFallback } from './utils/lazyRoute';
 
 export function App() {
-  const [routeId, setRouteId] = useState<'home' | 'settings'>('home');
+  const [routeId, setRouteId] = useState<StarterRouteId>('home');
   const [driver, setDriver] = useState<string>('initializing');
   const [aboutOpen, setAboutOpen] = useState(false);
   const [notices, setNotices] = useState<StarterErrorNotice[]>([]);
